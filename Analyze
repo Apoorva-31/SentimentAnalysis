@@ -1,0 +1,168 @@
+import tkinter as tk
+from tkinter import filedialog, messagebox, simpledialog
+import pandas as pd
+import nltk
+import re
+
+from nltk.corpus import stopwords
+from nltk.stem import PorterStemmer
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.metrics import confusion_matrix, accuracy_score, precision_score, recall_score
+
+nltk.download('stopwords')
+
+def preprocess_text(text):
+    ps = PorterStemmer()
+    stop_words = set(stopwords.words('english'))
+    text = re.sub('[^a-zA-Z]', ' ', text)
+    text = text.lower().split()
+    text = [ps.stem(word) for word in text if word not in stop_words]
+    return ' '.join(text)
+
+def train_model(dataframe):
+    dataframe['cleaned'] = dataframe['Review'].apply(preprocess_text)
+    tfidf = TfidfVectorizer()
+    X = tfidf.fit_transform(dataframe['cleaned'])
+    y = dataframe['Sentiment']
+    model = MultinomialNB()
+    model.fit(X, y)
+    return model, tfidf
+
+def evaluate_model(model, tfidf, dataframe):
+    dataframe['cleaned'] = dataframe['Review'].apply(preprocess_text)
+    X_test = tfidf.transform(dataframe['cleaned'])
+    y_test = dataframe['Sentiment']
+    y_pred = model.predict(X_test)
+    acc = accuracy_score(y_test, y_pred)
+    prec = precision_score(y_test, y_pred, average='weighted', zero_division=0)
+    rec = recall_score(y_test, y_pred, average='weighted', zero_division=0)
+    cm = confusion_matrix(y_test, y_pred)
+    return acc, prec, rec, cm
+
+def open_file():
+    file_path = filedialog.askopenfilename(filetypes=[("CSV Files", "*.csv")])
+    if not file_path:
+        return
+    try:
+        df = pd.read_csv(file_path)
+        if 'Review' not in df.columns or 'Sentiment' not in df.columns:
+            messagebox.showerror("Error", "CSV must have 'Review' and 'Sentiment' columns.")
+            return
+        model, tfidf = train_model(df)
+        acc, prec, rec, cm = evaluate_model(model, tfidf, df)
+        result = (
+            f"Model trained successfully!\n\n"
+            f"Accuracy: {acc:.2f}\n"
+            f"Precision: {prec:.2f}\n"
+            f"Recall: {rec:.2f}\n"
+            f"Confusion Matrix:\n{cm}"
+        )
+        messagebox.showinfo("Evaluation Result", result)
+    except Exception as e:
+        messagebox.showerror("Error", str(e))
+
+def manual_input():
+    try:
+        text = simpledialog.askstring("Input", "Enter the review:")
+        if not text:
+            return
+
+        positive = ['Excellent product', 'Loved it', 'Highly recommend', 'Superb quality', 'Very satisfied',
+        'Amazing experience', 'Great value for money', 'Fantastic purchase', 'Top-notch', 'Five stars',
+        'Perfect condition', 'Exceeded expectations', 'Super happy', 'Very useful', 'Easy to use',
+        'Worth every penny', 'Sturdy and reliable', 'Impressive performance', 'Absolutely love it', 'Top quality',
+        'Really good', 'Smooth operation', 'Very efficient', 'Incredible deal', 'Well built',
+        'Will buy again', 'Delivered on time', 'Highly efficient', 'User-friendly', 'Solid product',
+        'Convenient and fast', 'Works like a charm', 'Premium feel', 'Modern design', 'Looks great',
+        'Value for the price', 'Its perfect', 'Great job', 'Affordable and good', 'Just awesome',
+        'Well packaged', 'Flawless delivery', 'Trusted brand', 'No issues at all', 'Fully satisfied',
+        'Easy setup', 'Its brilliant', 'Better than expected', 'Exceeded needs', 'Built to last',
+        'Absolutely fantastic', 'Does the job well', 'Very fast', 'Comfortable to use', '100% satisfied',
+        'It works perfectly', 'Exactly what I needed', 'Neat and clean', 'Genuine product', 'Very classy',
+        'Super sleek', 'High-quality build', 'Quick delivery', 'Reliable and affordable', 'So happy with it',
+        'Everything I hoped for', 'Great battery life', 'No complaints', 'Perfectly working', 'Great packaging',
+        'Great customer service', 'Awesome support', 'Wonderful experience', 'Very premium', 'Smooth performance',
+        'Really pleased', 'Top rated', 'Just right', 'Perfect match', 'Super quick', 'Fabulous purchase',
+        'Responsive and helpful', 'High performance', 'It works great', 'Definitely worth it', 'Met expectations',
+        'Superb design', 'Nicely finished', 'Totally satisfied', 'Loved the design', 'Awesome deal',
+        'Smart choice', 'Sleek and fast', 'Premium product', 'Top performance', 'Good value',
+        'Nice quality', 'Incredible support', 'Quick response', 'Always works', 'Its my favorite',
+        'Performs beautifully', 'Looks fantastic', 'Will recommend to others', 'Brilliant value', 'Love this product',
+] 
+        negative = ['Terrible product', 'Very disappointed', 'Not recommended', 'Poor quality', 'Completely useless',
+        'Worst experience', 'Bad value for money', 'Regret buying', 'Broke immediately', 'One star',
+        'Damaged item', 'Didnt meet expectations', 'Not happy', 'Not useful', 'Too complicated',
+        'Waste of money', 'Flimsy and cheap', 'Poor performance', 'Hate it', 'Bad quality',
+        'Really bad', 'Stopped working', 'Very slow', 'Not a good deal', 'Poorly made',
+        'Never buying again', 'Delayed delivery', 'Inefficient', 'Not user-friendly', 'Weak product',
+        'Inconvenient', 'Doesnt work properly', 'Feels cheap', 'Old design', 'Looks bad',
+        'Overpriced', 'Its terrible', 'Not a great job', 'Too expensive for quality', 'Just awful',
+        'Poor packaging', 'Terrible delivery', 'Untrustworthy brand', 'Many issues', 'Completely unsatisfied',
+        'Complicated setup', 'Its useless', 'Worse than expected', 'Didnt meet my needs', 'Broke easily',
+        'Absolutely horrible', 'Fails often', 'Very slow', 'Uncomfortable to use', 'Not satisfied at all',
+        'Stopped working soon', 'Didnt work for me', 'Dirty and scratched', 'Fake product', 'Very cheap material',
+        'Bulky and outdated', 'Low-quality build', 'Late delivery', 'Unreliable and costly', 'So disappointed',
+        'Far from what I expected', 'Battery drains fast', 'Too many issues', 'Doesnt work right', 'Damaged packaging',
+        'Unhelpful customer service', 'Awful support', 'Terrible experience', 'Very basic', 'Lags a lot',
+        'Not pleased', 'Low rating', 'Not the right choice', 'Doesnt match description', 'Super slow',
+        'Bad design', 'Rough finish', 'Totally useless', 'Hate the look', 'Terrible deal',
+        'Poor decision', 'Slow and buggy', 'Faulty product', 'Worst performance', 'Low value',
+        'Poor quality material', 'No support', 'Late response', 'Fails frequently', 'Regret this buy',
+        'Barely functions', 'Looks terrible', 'Will not recommend', 'Terrible value', 'Dont buy this'] 
+
+        neutral = ['Its okay', 'Nothing special', 'Just fine', 'Average quality', 'So-so product',
+        'Neither good nor bad', 'Fair value', 'Mediocre performance', 'Meets minimum expectations', 'Plain experience',
+        'Usable', 'Does the job', 'Mildly satisfied', 'Cant complain', 'Acceptable',
+        'Just average', 'Neutral experience', 'Not too bad', 'Nothing great', 'Works fine',
+        'Basic functionality', 'Moderate speed', 'Standard build', 'Its usable', 'Nothing remarkable',
+        'Decent enough', 'Serves its purpose', 'As expected', 'Not impressive', 'Bare minimum',
+        'Middling performance', 'Simply okay', 'Middle of the road', 'Works as expected', 'Routine product',
+        'Satisfactory', 'Meh', 'Mildly useful', 'Neither here nor there', 'Fine for now',
+        'Okayish', 'Ordinary design', 'Not much to say', 'Reasonable performance', 'Just met needs',
+        'Average packaging', 'Fairly decent', 'Expected quality', 'Typical item', 'Nominally okay',
+        'Nothing exciting', 'Mediocre at best', 'Standard delivery', 'Adequate product', 'No big issues',
+        'Nothing to write home about', 'Not exciting', 'Works decently', 'Not memorable', 'Somewhat okay',
+        'Fulfills need', 'Limited use', 'Meets expectations barely', 'Good enough', 'Slightly better than poor',
+        'Stable performance', 'Works alright', 'Suits basic needs', 'Meets basic requirement', 'Reasonably okay',
+        'Average user experience', 'Normal packaging', 'Unremarkable quality', 'Expected delivery', 'No strong opinions',
+        'Ordinary experience', 'Uninspiring', 'Functional', 'Its there', 'Just a product',
+        'Plain and simple', 'Did its job', 'Inconspicuous', 'Not worth praise', 'Somewhat satisfied',
+        'Undistinguished', 'Standard value', 'Suffices', 'Its fine', 'Nothing broken',
+        'Meets average standard', 'Usual stuff', 'Mild experience', 'Its normal', 'So-so delivery',
+        'Minimal impact', 'Nothing new', 'Serves alright', 'Does what it says', 'Not terrible','Not that bad','Not that good'
+    ] 
+
+        all_reviews = positive + negative + neutral
+        sentiments = ['positive'] * len(positive) + ['negative'] * len(negative) + ['neutral'] * len(neutral)
+
+        train_data = pd.DataFrame({
+            'Review': all_reviews,
+            'Sentiment': sentiments
+        })
+
+        model, tfidf = train_model(train_data)
+        cleaned = preprocess_text(text)
+        vector = tfidf.transform([cleaned])
+        prediction = model.predict(vector)[0]
+
+        messagebox.showinfo("Prediction", f"Predicted Sentiment: {prediction}")
+    except Exception as e:
+        messagebox.showerror("Error", str(e))
+
+
+def run_gui():
+    root = tk.Tk()
+    root.title("Sentiment Analysis with Naive Bayes")
+    root.geometry("600x600")
+    label = tk.Label(root, text="Sentiment Analysis of Product Reviews", font=('Arial', 14))
+    label.pack(pady=10)
+    file_btn = tk.Button(root, text="Upload CSV File", command=open_file, width=30)
+    file_btn.pack(pady=5)
+    manual_btn = tk.Button(root, text="Enter Review Manually", command=manual_input, width=30)
+    manual_btn.pack(pady=5)
+    root.mainloop()
+
+if __name__ == "__main__":
+    run_gui()
+
